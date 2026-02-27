@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Shape Match Game</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+    background:#f0f0f0;
+}
+
+#game{
+    width:100vw;
+    height:100vh;
+    position:relative;
+}
+
+.targetRow{
+    position:absolute;
+    top:20px;
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:15px;
+}
+
+.shape{
+    width:60px;
+    height:60px;
+    position:absolute;
+    cursor:grab;
+}
+
+.target{
+    position:relative;
+    background:grey;
+}
+
+.matched{
+    opacity:0.4;
+}
+
+#levelText{
+    position:absolute;
+    top:100px;
+    width:100%;
+    text-align:center;
+    font-size:22px;
+    font-weight:bold;
+}
+
+#cat{
+    font-size:120px;
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+}
+
+/* SECRET IMAGE */
+#secretImage{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:400px;          /* change size if you want */
+    display:none;
+    z-index:9999;
+    pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<!-- SECRET IMAGE -->
+<img id="secretImage" src="secret.png">
+
+<script>
+
+const colors = ["blue","red","orange","purple","black","green","grey"];
+const shapeTypes = ["circle","square","triangle","oval","diamond","star","hexagon","pentagon","cross","heart"];
+
+let level = 0;
+let matchedCount = 0;
+
+const game = document.getElementById("game");
+
+function createShape(type,color,isTarget=false){
+
+    const div = document.createElement("div");
+    div.classList.add("shape");
+    if(isTarget) div.classList.add("target");
+
+    div.dataset.type = type;
+    div.style.background = color;
+    div.style.borderRadius = "";
+    div.style.clipPath = "";
+
+    if(type==="circle"){
+        div.style.borderRadius="50%";
+    }
+
+    if(type==="triangle"){
+        div.style.clipPath="polygon(50% 0%, 0% 100%, 100% 100%)";
+    }
+
+    if(type==="oval"){
+        div.style.borderRadius="50% / 30%";
+    }
+
+    if(type==="diamond"){
+        div.style.clipPath="polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)";
+    }
+
+    if(type==="star"){
+        div.style.clipPath="polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
+    }
+
+    if(type==="hexagon"){
+        div.style.clipPath="polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)";
+    }
+
+    if(type==="pentagon"){
+        div.style.clipPath="polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)";
+    }
+
+    if(type==="cross"){
+        div.style.clipPath="polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%)";
+    }
+
+    if(type==="heart"){
+        div.style.clipPath="polygon(50% 90%, 90% 50%, 75% 20%, 50% 35%, 25% 20%, 10% 50%)";
+    }
+
+    return div;
+}
+
+function startLevel(){
+
+    game.innerHTML="";
+    matchedCount=0;
+
+    if(level>=colors.length){
+        const cat=document.createElement("div");
+        cat.id="cat";
+        cat.innerHTML="🐱";
+        game.appendChild(cat);
+        return;
+    }
+
+    const levelText=document.createElement("div");
+    levelText.id="levelText";
+    levelText.innerText="Level "+(level+1);
+    game.appendChild(levelText);
+
+    const row=document.createElement("div");
+    row.classList.add("targetRow");
+    game.appendChild(row);
+
+    shapeTypes.forEach(type=>{
+        const target=createShape(type,"grey",true);
+        row.appendChild(target);
+    });
+
+    shapeTypes.forEach(type=>{
+        const shape=createShape(type,colors[level]);
+
+        shape.style.left=Math.random()*(window.innerWidth-70)+"px";
+        shape.style.top=(window.innerHeight/2 + Math.random()*(window.innerHeight/2-70))+"px";
+
+        enableDrag(shape);
+        game.appendChild(shape);
+    });
+}
+
+function enableDrag(element){
+
+    let offsetX,offsetY,originalX,originalY;
+
+    element.onmousedown=function(e){
+
+        originalX=element.offsetLeft;
+        originalY=element.offsetTop;
+
+        offsetX=e.clientX-element.offsetLeft;
+        offsetY=e.clientY-element.offsetTop;
+
+        document.onmousemove=function(e){
+            element.style.left=(e.clientX-offsetX)+"px";
+            element.style.top=(e.clientY-offsetY)+"px";
+        };
+
+        document.onmouseup=function(){
+            document.onmousemove=null;
+            document.onmouseup=null;
+            checkDrop(element,originalX,originalY);
+        };
+    };
+}
+
+function checkDrop(shape,originalX,originalY){
+
+    const targets=document.querySelectorAll(".target");
+    let matched=false;
+
+    targets.forEach(target=>{
+
+        const rect1=shape.getBoundingClientRect();
+        const rect2=target.getBoundingClientRect();
+
+        const overlap=!(
+            rect1.right<rect2.left ||
+            rect1.left>rect2.right ||
+            rect1.bottom<rect2.top ||
+            rect1.top>rect2.bottom
+        );
+
+        if(overlap && shape.dataset.type===target.dataset.type && !target.classList.contains("matched")){
+
+            const targetRect=target.getBoundingClientRect();
+
+            shape.style.left=targetRect.left+"px";
+            shape.style.top=targetRect.top+"px";
+
+            shape.onmousedown=null;
+            target.classList.add("matched");
+
+            matched=true;
+            matchedCount++;
+        }
+    });
+
+    if(!matched){
+        shape.style.left=originalX+"px";
+        shape.style.top=originalY+"px";
+    }
+
+    if(matchedCount===10){
+        level++;
+        setTimeout(startLevel,1000);
+    }
+}
+
+startLevel();
+
+/* ============================= */
+/*         SECRET SYSTEM         */
+/* ============================= */
+
+const secretImage = document.getElementById("secretImage");
+let mPressed = false;
+let rPressed = false;
+let zPressed = false;
+
+function updateSecret() {
+    if (mPressed && rPressed && zPressed) {
+        secretImage.style.display = "block";
+    } else {
+        secretImage.style.display = "none";
+    }
+}
+
+document.addEventListener("keydown", function(e) {
+    if (e.key.toLowerCase() === "m") mPressed = true;
+    if (e.key.toLowerCase() === "r") rPressed = true;
+    if (e.key.toLowerCase() === "z") zPressed = true;
+    updateSecret();
+});
+
+document.addEventListener("keyup", function(e) {
+    if (e.key.toLowerCase() === "m") mPressed = false;
+    if (e.key.toLowerCase() === "r") rPressed = false;
+    if (e.key.toLowerCase() === "z") zPressed = false;
+    updateSecret();
+});
+
+</script>
+
+</body>
+</html>
